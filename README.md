@@ -9,7 +9,7 @@ pinned: false
 
 # Cloud-Native RAG — Production-Grade Retrieval-Augmented Generation
 
-> **🔗 Live demo:** [venkatdinesh-rag.hf.space](https://venkatdinesh-rag.hf.space) *(free tier — may take ~30 s to wake up)* · **Author:** [Venkat Dinesh Pasupuleti](https://venkatdinesh.vercel.app) · [LinkedIn](https://www.linkedin.com/in/venkat-dinesh-s206/)
+> **🔗 Live demo:** [venkatdinesh-rag.hf.space](https://venkatdinesh-rag.hf.space) *(free tier — may take ~30 s to wake up)* · **Author:** [Venkat Dinesh Pasupuleti](https://venkatdinesh.vercel.app) · [LinkedIn](https://www.linkedin.com/in/venkatdinesh/)
 >
 > **Demo corpus:** the live demo answers from three fictional documents in [`sample_docs/`](sample_docs) (a made-up company called Northbeam Analytics). The index is rebuilt from them at Docker build time, so no personal data is stored in the repo.
 

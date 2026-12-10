@@ -218,6 +218,10 @@ def evaluate(test_questions_path: str, top_k: int = 5) -> Dict[str, Any]:
     print("=" * 60)
 
     for q in test_questions:
+        # Retrieval metrics need a gold document. Near-miss and unanswerable
+        # questions have none; app/eval_harness.py scores those as refusals.
+        if not q.get("expected_document"):
+            continue
         question = q["question"]
         expected_doc = q["expected_document"]
         expected_keywords = q.get("expected_keywords", [])
@@ -272,7 +276,7 @@ def evaluate(test_questions_path: str, top_k: int = 5) -> Dict[str, Any]:
         print(f"  Precision@{top_k}={p_at_k:.2f}  Recall@{top_k}={r_at_k:.2f}  RR={rr:.2f}  Keywords={kw_rate:.2f}  Faithfulness={faith_str}")
 
     # Aggregate metrics
-    n = len(test_questions)
+    n = max(len(precision_scores), 1)  # answerable questions only
     mean_faithfulness = (
         round(sum(faithfulness_scores) / len(faithfulness_scores), 4)
         if faithfulness_scores else None

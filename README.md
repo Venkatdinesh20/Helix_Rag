@@ -27,8 +27,8 @@ Not a chatbot demo. This is end-to-end ML engineering: batch ingestion, hybrid r
 | **Generation** | OpenAI gpt-4o-mini, SSE streaming, conversational memory, demo mode |
 | **Safety** | Input/output guardrails (PII, prompt-injection, off-topic refusal) |
 | **Observability** | In-memory cost tracker, `/stats` API, live `/dashboard` UI |
-| **Evaluation** | Retrieval (precision@k, recall@k, MRR) + answer-quality (keyword coverage, relevance, context utilization) — no LLM judge required |
-| **Quality** | 214 tests, type-checked Pydantic models, structured logging |
+| **Evaluation** | Retrieval (precision@k, recall@k, MRR) + answer-quality (keyword coverage, relevance, context utilization) + refusal accuracy on near-miss and unanswerable questions — no LLM judge required |
+| **Quality** | 222 tests, type-checked Pydantic models, structured logging |
 | **Deploy** | Multi-stage Dockerfile, non-root user, healthcheck; deployed on Hugging Face Spaces |
 
 ---
@@ -101,9 +101,10 @@ flowchart LR
 1. Input guardrail screens the question (PII, injection, off-topic refusal).
 2. Conversation memory pulls prior turns for the `session_id`.
 3. Hybrid retrieval: BM25 + FAISS run in parallel → RRF merges → cross-encoder reranks top-N.
-4. LLM generates an answer over the reranked context.
-5. Output guardrail screens the answer.
-6. Cost tracker records tokens, latency, and dollar cost.
+4. Similarity floor: chunks below 0.2 cosine are dropped. If none remain, the service returns the refusal without calling the LLM.
+5. LLM generates an answer over the reranked context, or refuses if the context doesn't answer the question asked.
+6. Output guardrail screens the answer.
+7. Cost tracker records tokens, latency, and dollar cost.
 7. Response returns answer, sources, confidence, cost, and `session_id`.
 
 ---
@@ -137,11 +138,11 @@ rag/
 │   └── run_eval.py            # Extended end-to-end eval CLI
 │
 ├── evaluation/
-│   ├── test_questions.json    # Gold Q/A set with expected_document + expected_keywords
+│   ├── test_questions.json    # Gold set: answerable, near-miss and unanswerable questions
 │   ├── expected_sources.json
 │   └── metrics.py             # Legacy retrieval-only metrics
 │
-├── tests/                     # 214 tests
+├── tests/                     # 222 tests
 ├── vector_store/              # Built FAISS index + chunks_metadata.json
 ├── data/
 │   ├── raw/                   # Drop PDF/TXT source documents here
@@ -264,7 +265,7 @@ python -m pytest tests/ -q
 
 > On a fresh clone, build the demo index first: `mkdir -p data/raw && cp sample_docs/* data/raw/ && python rebuild_index.py`. The retrieval tests use it.
 
-**214 tests** across modules: chunking, retrieval, hybrid retrieval, reranker, confidence, conversation store, streaming, upload, guardrails, cost tracker, dashboard, eval harness, API integration. The suite runs in demo mode → no API calls, no flake, ~15s end-to-end.
+**222 tests** across modules: chunking, retrieval, hybrid retrieval, reranker, confidence, conversation store, streaming, upload, guardrails, cost tracker, dashboard, eval harness, API integration. The suite runs in demo mode → no API calls, no flake, ~15s end-to-end.
 
 ---
 
@@ -298,6 +299,16 @@ Runs the **full pipeline** (guardrails + hybrid retrieval + reranker + generatio
 | **context_utilization** | Fraction of retrieved chunks actually referenced by the answer (hallucination signal) |
 | **latency p50/p95/p99** | End-to-end response time distribution |
 | **cost_usd** | Total + per-question dollar cost |
+| **correct_refusal_rate** | Near-miss and unanswerable questions that were refused (want 1.0) |
+| **false_refusal_rate** | Answerable questions that were refused (want 0.0) |
+
+The gold set has three categories, all grounded in the Northbeam demo docs:
+
+- **answerable** (8): the corpus answers it. Scored on retrieval and answer metrics.
+- **near_miss** (5): the corpus covers the topic but not this fact, e.g. *"How many days of bereavement leave do employees get?"* when the handbook covers vacation, sick and parental leave only.
+- **unanswerable** (4): nothing in the corpus is relevant.
+
+The run also prints a **similarity-floor sweep**: for each candidate floor, the share of answerable questions it keeps and the share of near-miss/unanswerable questions it blocks before the LLM is called. Use it to calibrate `MIN_RETRIEVAL_SCORE` against data instead of setting it by hand. Near misses that clear the floor are caught, or not, by the grounding prompt, and the refusal rates show which.
 
 An optional `llm_judge_faithfulness` hook in [app/eval_harness.py](app/eval_harness.py) lets you bolt on an LLM-as-judge score when you want a second opinion — disabled by default to keep CI free and deterministic.
 

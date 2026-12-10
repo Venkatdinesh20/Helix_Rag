@@ -17,8 +17,11 @@ import pytest
 from app.eval_harness import (
     answer_relevance,
     context_utilization,
+    REFUSAL_TEXT,
     evaluate,
     hit_at_k,
+    is_refusal,
+    threshold_sweep,
     keyword_coverage,
     llm_judge_faithfulness,
     precision_at_k,
@@ -265,6 +268,108 @@ def test_evaluate_with_real_questions_file():
     # Use only the first 3 questions to keep this fast and deterministic.
     report = evaluate(gold[:3], _fake_ask_bad, k=3)
     assert report["summary"]["n_questions"] == 3
+
+
+# ---------------------------------------------------------------------------
+# Refusal metrics + similarity-floor sweep
+# ---------------------------------------------------------------------------
+
+_MIXED_QUESTIONS = _GOLD_QUESTIONS + [
+    {"id": "n1", "category": "near_miss", "question": "What is the bereavement leave?",
+     "expected_document": None, "expected_keywords": []},
+    {"id": "u1", "category": "unanswerable", "question": "What is the capital of Australia?",
+     "expected_document": None, "expected_keywords": []},
+]
+
+
+def _fake_ask_ideal(question: str):
+    """Answers the answerable questions, refuses the rest."""
+    if question in {q["question"] for q in _GOLD_QUESTIONS}:
+        return _fake_ask_perfect(question)
+    return {"answer": REFUSAL_TEXT, "sources": [], "latency_ms": 50,
+            "cost_usd": 0.0, "retrieval_score": 0.0}
+
+
+def test_is_refusal_detects_fallback_message():
+    assert is_refusal(REFUSAL_TEXT)
+    assert is_refusal("Sorry. " + REFUSAL_TEXT.lower())
+    assert not is_refusal("Refunds are available within 30 days.")
+    assert not is_refusal("")
+
+
+def test_evaluate_scores_refusals_separately():
+    s = evaluate(_MIXED_QUESTIONS, _fake_ask_ideal, k=5)["summary"]
+    assert s["n_answerable"] == 2
+    assert s["n_should_refuse"] == 2
+    # Retrieval metrics are averaged over answerable questions only,
+    # so correct refusals don't drag precision down.
+    assert s["precision_at_k"] == 1.0
+    assert s["correct_refusal_rate"] == 1.0
+    assert s["false_refusal_rate"] == 0.0
+
+
+def test_evaluate_flags_false_refusals_and_missed_refusals():
+    def always_refuse(q):
+        return {"answer": REFUSAL_TEXT, "sources": [], "latency_ms": 1}
+    s = evaluate(_MIXED_QUESTIONS, always_refuse, k=5)["summary"]
+    assert s["false_refusal_rate"] == 1.0
+    assert s["correct_refusal_rate"] == 1.0
+
+    s = evaluate(_MIXED_QUESTIONS, _fake_ask_perfect, k=5)["summary"]
+    assert s["correct_refusal_rate"] == 0.0
+
+
+def test_evaluate_without_categories_has_no_refusal_rate():
+    s = evaluate(_GOLD_QUESTIONS, _fake_ask_perfect, k=5)["summary"]
+    assert s["correct_refusal_rate"] is None
+    assert s["false_refusal_rate"] == 0.0
+
+
+def test_evaluate_uses_score_fn_for_top_score():
+    scores = {"What is the refund policy?": 0.62, "How can I contact support?": 0.55,
+              "What is the bereavement leave?": 0.31, "What is the capital of Australia?": 0.08}
+    report = evaluate(_MIXED_QUESTIONS, _fake_ask_ideal, k=5, score_fn=scores.get)
+    assert [q["top_score"] for q in report["per_question"]] == [0.62, 0.55, 0.31, 0.08]
+
+
+def test_threshold_sweep_counts_kept_and_blocked():
+    pq = [
+        {"category": "answerable",   "top_score": 0.62},
+        {"category": "answerable",   "top_score": 0.55},
+        {"category": "near_miss",    "top_score": 0.31},
+        {"category": "unanswerable", "top_score": 0.08},
+    ]
+    rows = {r["threshold"]: r for r in threshold_sweep(pq, [0.2, 0.4, 0.6])}
+    assert rows[0.2]["answerable_kept"] == 1.0 and rows[0.2]["should_refuse_blocked"] == 0.5
+    assert rows[0.4]["answerable_kept"] == 1.0 and rows[0.4]["should_refuse_blocked"] == 1.0
+    assert rows[0.6]["answerable_kept"] == 0.5
+
+
+def test_gold_file_has_all_three_categories():
+    path = os.path.join(os.path.dirname(__file__), "..", "evaluation", "test_questions.json")
+    with open(path, "r", encoding="utf-8") as f:
+        gold = json.load(f)
+    cats = {q["category"] for q in gold}
+    assert cats == {"answerable", "near_miss", "unanswerable"}
+    for q in gold:
+        if q["category"] == "answerable":
+            assert q["expected_document"] and q["expected_keywords"]
+        else:
+            assert q["expected_document"] is None
+
+
+def test_gold_keywords_appear_in_sample_docs():
+    """Every expected keyword must exist verbatim in its source document."""
+    root = os.path.join(os.path.dirname(__file__), "..")
+    with open(os.path.join(root, "evaluation", "test_questions.json"), encoding="utf-8") as f:
+        gold = json.load(f)
+    for q in gold:
+        if q["category"] != "answerable":
+            continue
+        with open(os.path.join(root, "sample_docs", q["expected_document"]), encoding="utf-8") as f:
+            text = f.read()
+        for kw in q["expected_keywords"]:
+            assert kw in text, (q["id"], kw)
 
 
 # ---------------------------------------------------------------------------

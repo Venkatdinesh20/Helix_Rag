@@ -22,6 +22,16 @@ Metrics implemented:
                  context_utilization (fraction of cited chunks
                  referenced in the answer text)
     end-to-end:  exact_match, latency_p50/p95, cost_total
+    refusals  :  correct_refusal_rate (near-miss + unanswerable questions
+                 that were refused), false_refusal_rate (answerable
+                 questions that were refused), and threshold_sweep() to
+                 calibrate the retrieval similarity floor against them.
+
+Question categories (the optional "category" field in test_questions.json):
+    answerable   : the corpus answers it; scored on retrieval + answer metrics
+    near_miss    : the corpus covers the topic but not this specific fact
+    unanswerable : nothing in the corpus is relevant
+A question without a category is treated as answerable (backward compatible).
 """
 
 from __future__ import annotations
@@ -158,6 +168,52 @@ def context_utilization(answer: str, retrieved_chunks: Sequence[Dict[str, Any]])
 
 
 # ---------------------------------------------------------------------------
+# Refusal metrics
+# ---------------------------------------------------------------------------
+
+REFUSAL_TEXT = "I could not find this information in the provided documents."
+SHOULD_REFUSE = frozenset({"near_miss", "unanswerable"})
+
+
+def is_refusal(answer: str) -> bool:
+    """True if the answer is the system's refusal message."""
+    return REFUSAL_TEXT.lower().rstrip(".") in (answer or "").lower()
+
+
+def threshold_sweep(
+    per_question: Sequence[Dict[str, Any]],
+    thresholds: Optional[Sequence[float]] = None,
+) -> List[Dict[str, Any]]:
+    """
+    For each candidate similarity floor, report what the floor alone would do.
+
+    Uses each question's `top_score` (highest dense cosine among retrieved
+    chunks, before any floor). A question is blocked at threshold t when
+    top_score < t, which is exactly the rule rag_service applies.
+
+    Returns rows of:
+        threshold, answerable_kept (want 1.0),
+        should_refuse_blocked (want high), n_answerable, n_should_refuse
+    """
+    if thresholds is None:
+        thresholds = [round(0.05 * i, 2) for i in range(1, 15)]  # 0.05 … 0.70
+    ans = [q["top_score"] for q in per_question
+           if q.get("category", "answerable") == "answerable" and q.get("top_score") is not None]
+    neg = [q["top_score"] for q in per_question
+           if q.get("category") in SHOULD_REFUSE and q.get("top_score") is not None]
+    rows = []
+    for t in thresholds:
+        rows.append({
+            "threshold":             t,
+            "answerable_kept":       round(sum(s >= t for s in ans) / len(ans), 4) if ans else None,
+            "should_refuse_blocked": round(sum(s < t for s in neg) / len(neg), 4) if neg else None,
+            "n_answerable":          len(ans),
+            "n_should_refuse":       len(neg),
+        })
+    return rows
+
+
+# ---------------------------------------------------------------------------
 # Aggregation
 # ---------------------------------------------------------------------------
 
@@ -185,14 +241,21 @@ def evaluate(
     ask_fn: AskFn,
     *,
     k: int = 5,
+    score_fn: Optional[Callable[[str], Optional[float]]] = None,
 ) -> Dict[str, Any]:
     """
     Run `ask_fn(question)` against every test case and aggregate metrics.
 
     Each question dict must contain:
         question            : str
-        expected_document   : str (used for retrieval metrics)
+        expected_document   : str (used for retrieval metrics; null for
+                              near_miss / unanswerable questions)
         expected_keywords   : list[str] (used for answer-quality metrics)
+        category            : optional, see module docstring
+
+    `score_fn(question)` optionally returns the top dense similarity before
+    the floor is applied (used by threshold_sweep). Without it we fall back
+    to the response's `retrieval_score`, which is 0.0 when the floor fired.
 
     `ask_fn` must return at minimum:
         { "answer": str,
@@ -213,7 +276,8 @@ def evaluate(
 
     for q in questions:
         question         = q["question"]
-        expected_doc     = q.get("expected_document", "")
+        category         = q.get("category", "answerable")
+        expected_doc     = q.get("expected_document") or ""
         expected_kws     = q.get("expected_keywords", []) or []
 
         t0 = time.perf_counter()
@@ -242,20 +306,35 @@ def evaluate(
             "latency_ms":       latency_ms,
             "cost_usd":         cost,
             "answer":           answer,
+            "category":         category,
+            "refused":          is_refusal(answer),
+            "top_score":        (score_fn(question) if score_fn
+                                 else result.get("retrieval_score")),
         }
         per_question.append(metrics)
         latencies.append(latency_ms)
         costs.append(cost)
 
+    # Retrieval and answer-quality metrics only make sense for questions the
+    # corpus can answer; refusal metrics cover the rest.
+    answerable    = [m for m in per_question if m["category"] not in SHOULD_REFUSE]
+    should_refuse = [m for m in per_question if m["category"] in SHOULD_REFUSE]
+
     summary = {
         "n_questions":         len(per_question),
+        "n_answerable":        len(answerable),
+        "n_should_refuse":     len(should_refuse),
         "k":                   k,
-        "precision_at_k":      round(_mean([m["precision_at_k"]      for m in per_question]), 4),
-        "recall_at_k":         round(_mean([m["recall_at_k"]         for m in per_question]), 4),
-        "mrr":                 round(_mean([m["mrr"]                 for m in per_question]), 4),
-        "keyword_coverage":    round(_mean([m["keyword_coverage"]    for m in per_question]), 4),
-        "answer_relevance":    round(_mean([m["answer_relevance"]    for m in per_question]), 4),
-        "context_utilization": round(_mean([m["context_utilization"] for m in per_question]), 4),
+        "precision_at_k":      round(_mean([m["precision_at_k"]      for m in answerable]), 4),
+        "recall_at_k":         round(_mean([m["recall_at_k"]         for m in answerable]), 4),
+        "mrr":                 round(_mean([m["mrr"]                 for m in answerable]), 4),
+        "keyword_coverage":    round(_mean([m["keyword_coverage"]    for m in answerable]), 4),
+        "answer_relevance":    round(_mean([m["answer_relevance"]    for m in answerable]), 4),
+        "context_utilization": round(_mean([m["context_utilization"] for m in answerable]), 4),
+        "correct_refusal_rate": (round(_mean([float(m["refused"]) for m in should_refuse]), 4)
+                                 if should_refuse else None),
+        "false_refusal_rate":   (round(_mean([float(m["refused"]) for m in answerable]), 4)
+                                 if answerable else None),
         "latency_ms": {
             "p50": int(_percentile(latencies, 50)),
             "p95": int(_percentile(latencies, 95)),
@@ -267,7 +346,11 @@ def evaluate(
         "cost_usd_per_question": round(_mean(costs), 6),
     }
 
-    return {"summary": summary, "per_question": per_question}
+    return {
+        "summary": summary,
+        "per_question": per_question,
+        "threshold_sweep": threshold_sweep(per_question),
+    }
 
 
 # ---------------------------------------------------------------------------

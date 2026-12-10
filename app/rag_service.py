@@ -27,7 +27,6 @@ from app.cost_tracker import estimate_cost, get_tracker
 from app.generation import generate_answer, stream_answer
 from app.guardrails import check_input, redact_pii
 from app.retrieval import retrieve
-from app.reranker import rerank
 from app.tracer import RAGObserver
 
 
@@ -210,10 +209,10 @@ def ask(question: str, session_id: Optional[str] = None) -> Dict[str, Any]:
     # Low-score chunks add noise to the prompt and can mislead the LLM
     relevant_chunks = [c for c in retrieved_chunks if c["score"] >= MIN_RETRIEVAL_SCORE]
 
-    # Rerank the retrieved chunks
-    if settings.rerank_enabled:
-        with observer.track("rerank"):
-            relevant_chunks = rerank(question, relevant_chunks)
+    # No second rerank here: retrieve() already runs the cross-encoder over a
+    # wider candidate pool (rerank_candidate_pool) and returns chunks in
+    # rerank order. Filtering above preserves that order. Rerank latency is
+    # therefore included in the "retrieval" stage timing.
 
     # Step 3: Handle empty retrieval
     if not relevant_chunks:

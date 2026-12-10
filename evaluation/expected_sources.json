@@ -1,32 +1,69 @@
 [
   {
     "id": "q001",
-    "question": "What is the refund policy?",
-    "expected_document": "company_policies.txt",
-    "expected_chunk_topics": ["refund", "30 days", "purchase price"]
+    "question": "How many vacation days do full-time employees get?",
+    "expected_document": "northbeam_employee_handbook.txt",
+    "expected_chunk_topics": [
+      "20 days",
+      "25 days"
+    ]
   },
   {
     "id": "q002",
-    "question": "How can I contact support?",
-    "expected_document": "company_policies.txt",
-    "expected_chunk_topics": ["support@company.com", "1-800-555-0100", "hours"]
+    "question": "How many unused vacation days can be carried over, and when do they expire?",
+    "expected_document": "northbeam_employee_handbook.txt",
+    "expected_chunk_topics": [
+      "5",
+      "March 31"
+    ]
   },
   {
     "id": "q003",
-    "question": "What documents are required for onboarding?",
-    "expected_document": "company_policies.txt",
-    "expected_chunk_topics": ["photo ID", "proof of address", "bank account", "employment contract"]
+    "question": "What is the annual learning budget per employee?",
+    "expected_document": "northbeam_employee_handbook.txt",
+    "expected_chunk_topics": [
+      "1,500"
+    ]
   },
   {
     "id": "q004",
-    "question": "How many days of annual leave do employees get?",
-    "expected_document": "company_policies.txt",
-    "expected_chunk_topics": ["20 days", "annual leave", "sick leave"]
+    "question": "What does Northbeam pay during parental leave?",
+    "expected_document": "northbeam_employee_handbook.txt",
+    "expected_chunk_topics": [
+      "90%",
+      "16 weeks"
+    ]
   },
   {
     "id": "q005",
-    "question": "How do I reset my password?",
-    "expected_document": "company_policies.txt",
-    "expected_chunk_topics": ["Forgot Password", "reset link", "email"]
+    "question": "When do forecasts refresh each night?",
+    "expected_document": "northbeam_product_faq.txt",
+    "expected_chunk_topics": [
+      "02:00"
+    ]
+  },
+  {
+    "id": "q006",
+    "question": "How long does customer onboarding take?",
+    "expected_document": "northbeam_product_faq.txt",
+    "expected_chunk_topics": [
+      "6 to 8 weeks"
+    ]
+  },
+  {
+    "id": "q007",
+    "question": "What is the minimum password length?",
+    "expected_document": "northbeam_security_policy.txt",
+    "expected_chunk_topics": [
+      "14 characters"
+    ]
+  },
+  {
+    "id": "q008",
+    "question": "How quickly must a lost or stolen device be reported?",
+    "expected_document": "northbeam_security_policy.txt",
+    "expected_chunk_topics": [
+      "1 hour"
+    ]
   }
 ]

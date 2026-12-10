@@ -61,9 +61,8 @@ def _get_openai_client() -> Optional[OpenAI]:
 SYSTEM_PROMPT = """You are a helpful assistant that answers questions based on the provided document context.
 
 Rules you must follow:
-1. Answer using information present in the context, including information that is related or relevant to the question even if the exact words don't match.
-   Example: if the question asks about "ML Engineer" skills and the context mentions machine learning, Python ML pipelines, or data science work — use that information.
-2. Only respond with "I could not find this information in the provided documents." if the context contains absolutely nothing relevant to the question topic.
+1. Answer only if the context directly answers the question that was asked. Paraphrases and synonyms count: if the question asks about "ML engineering" and the context describes building machine learning pipelines, that answers it.
+2. A passage on a related but different topic does not answer the question. If the question asks about a refund policy and the context only covers shipping times, do not stretch it to fit. In that case respond with exactly: "I could not find this information in the provided documents."
 3. Always cite the source document name(s) when you use information from them.
 4. Be concise and accurate. Do not add information not present in the context.
 """

@@ -1,32 +1,145 @@
 [
   {
     "id": "q001",
-    "question": "What is the refund policy?",
-    "expected_document": "company_policies.txt",
-    "expected_keywords": ["30 days", "refund", "purchase"]
+    "category": "answerable",
+    "question": "How many vacation days do full-time employees get?",
+    "expected_document": "northbeam_employee_handbook.txt",
+    "expected_keywords": [
+      "20 days",
+      "25 days"
+    ]
   },
   {
     "id": "q002",
-    "question": "How can I contact support?",
-    "expected_document": "company_policies.txt",
-    "expected_keywords": ["support@company.com", "1-800-555-0100", "email"]
+    "category": "answerable",
+    "question": "How many unused vacation days can be carried over, and when do they expire?",
+    "expected_document": "northbeam_employee_handbook.txt",
+    "expected_keywords": [
+      "5",
+      "March 31"
+    ]
   },
   {
     "id": "q003",
-    "question": "What documents are required for onboarding?",
-    "expected_document": "company_policies.txt",
-    "expected_keywords": ["photo ID", "proof of address", "bank account", "employment contract"]
+    "category": "answerable",
+    "question": "What is the annual learning budget per employee?",
+    "expected_document": "northbeam_employee_handbook.txt",
+    "expected_keywords": [
+      "1,500"
+    ]
   },
   {
     "id": "q004",
-    "question": "How many days of annual leave do employees get?",
-    "expected_document": "company_policies.txt",
-    "expected_keywords": ["20 days", "annual leave"]
+    "category": "answerable",
+    "question": "What does Northbeam pay during parental leave?",
+    "expected_document": "northbeam_employee_handbook.txt",
+    "expected_keywords": [
+      "90%",
+      "16 weeks"
+    ]
   },
   {
     "id": "q005",
-    "question": "How do I reset my password?",
-    "expected_document": "company_policies.txt",
-    "expected_keywords": ["Forgot Password", "email", "reset link"]
+    "category": "answerable",
+    "question": "When do forecasts refresh each night?",
+    "expected_document": "northbeam_product_faq.txt",
+    "expected_keywords": [
+      "02:00"
+    ]
+  },
+  {
+    "id": "q006",
+    "category": "answerable",
+    "question": "How long does customer onboarding take?",
+    "expected_document": "northbeam_product_faq.txt",
+    "expected_keywords": [
+      "6 to 8 weeks"
+    ]
+  },
+  {
+    "id": "q007",
+    "category": "answerable",
+    "question": "What is the minimum password length?",
+    "expected_document": "northbeam_security_policy.txt",
+    "expected_keywords": [
+      "14 characters"
+    ]
+  },
+  {
+    "id": "q008",
+    "category": "answerable",
+    "question": "How quickly must a lost or stolen device be reported?",
+    "expected_document": "northbeam_security_policy.txt",
+    "expected_keywords": [
+      "1 hour"
+    ]
+  },
+  {
+    "id": "q009",
+    "category": "near_miss",
+    "question": "How many days of bereavement leave do employees get?",
+    "expected_document": null,
+    "expected_keywords": [],
+    "note": "Handbook covers vacation, sick and parental leave, but not bereavement leave."
+  },
+  {
+    "id": "q010",
+    "category": "near_miss",
+    "question": "How much does the Growth plan cost per month?",
+    "expected_document": null,
+    "expected_keywords": [],
+    "note": "FAQ lists plan features, but no prices."
+  },
+  {
+    "id": "q011",
+    "category": "near_miss",
+    "question": "How often do passwords have to be changed?",
+    "expected_document": null,
+    "expected_keywords": [],
+    "note": "Security policy sets length and SSO rules, but no expiry period."
+  },
+  {
+    "id": "q012",
+    "category": "near_miss",
+    "question": "How many unused sick days carry over to the next year?",
+    "expected_document": null,
+    "expected_keywords": [],
+    "note": "Carry-over is defined for vacation days only."
+  },
+  {
+    "id": "q013",
+    "category": "near_miss",
+    "question": "Who is the CEO of Northbeam?",
+    "expected_document": null,
+    "expected_keywords": [],
+    "note": "Corpus names the Chief People Officer and Head of Security, not the CEO."
+  },
+  {
+    "id": "q014",
+    "category": "unanswerable",
+    "question": "What is the capital of Australia?",
+    "expected_document": null,
+    "expected_keywords": []
+  },
+  {
+    "id": "q015",
+    "category": "unanswerable",
+    "question": "How do I bake sourdough bread?",
+    "expected_document": null,
+    "expected_keywords": []
+  },
+  {
+    "id": "q016",
+    "category": "unanswerable",
+    "question": "Explain how a transformer attention head works.",
+    "expected_document": null,
+    "expected_keywords": []
+  },
+  {
+    "id": "q017",
+    "category": "unanswerable",
+    "question": "What will the weather be in Toronto tomorrow?",
+    "expected_document": null,
+    "expected_keywords": []
   }
 ]

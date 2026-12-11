@@ -94,8 +94,8 @@ class TestAskExposesConfidence:
         assert r.json()["confidence"] == "medium"
 
     def test_low_score_returns_low(self, monkeypatch):
-        # Above MIN_RETRIEVAL_SCORE (0.2) but below the medium threshold
-        monkeypatch.setattr(rag_service, "retrieve", _fake_retrieve_score(0.3))
+        # Above MIN_RETRIEVAL_SCORE (0.30) but below the medium threshold (0.50)
+        monkeypatch.setattr(rag_service, "retrieve", _fake_retrieve_score(0.4))
         monkeypatch.setattr(rag_service, "generate_answer", _fake_generate)
         r = client.post("/ask", json={"question": "borderline query"})
         assert r.json()["confidence"] == "low"

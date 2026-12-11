@@ -91,6 +91,37 @@ def _print_sweep(rows: list[dict]) -> None:
     print("=" * 64)
 
 
+def _chunk_text_by_id() -> dict:
+    """chunk_id -> text, from the index metadata the service retrieves from."""
+    path = os.path.join(os.path.dirname(__file__), "..", "vector_store", "chunks_metadata.json")
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return {c["chunk_id"]: c.get("text", "") for c in json.load(f)}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def _make_ask_with_text():
+    """
+    Wrap ask() so each source carries its chunk text.
+
+    The /ask response lists sources without their text (keeps the API
+    payload small), which left context_utilization with nothing to compare
+    and always 0.0. The eval needs the text, so we attach it here instead of
+    changing the API response.
+    """
+    texts = _chunk_text_by_id()
+
+    def _ask(question: str) -> dict:
+        result = ask(question)
+        result["retrieved_chunks"] = [
+            dict(s, text=texts.get(s.get("chunk_id"), "")) for s in result.get("sources") or []
+        ]
+        return result
+
+    return _ask
+
+
 def _top_score(question: str) -> float:
     """Top dense cosine before the floor, for the threshold sweep."""
     chunks = retrieve(question, top_k=settings.retrieval_top_k)
@@ -110,7 +141,7 @@ def main() -> int:
     print(f"Loaded {len(questions)} questions from {args.questions}")
     print(f"Running pipeline (k={args.k})...")
 
-    report = evaluate(questions, ask, k=args.k, score_fn=_top_score)
+    report = evaluate(questions, _make_ask_with_text(), k=args.k, score_fn=_top_score)
     report["config"] = {
         "k":              args.k,
         "questions_path": args.questions,

@@ -101,7 +101,7 @@ flowchart LR
 1. Input guardrail screens the question (PII, injection, off-topic refusal).
 2. Conversation memory pulls prior turns for the `session_id`.
 3. Hybrid retrieval: BM25 + FAISS run in parallel → RRF merges → cross-encoder reranks top-N.
-4. Similarity floor: chunks below 0.2 cosine are dropped. If none remain, the service returns the refusal without calling the LLM.
+4. Similarity floor: chunks below 0.30 cosine are dropped (calibrated with the eval's floor sweep). If none remain, the service returns the refusal without calling the LLM.
 5. LLM generates an answer over the reranked context, or refuses if the context doesn't answer the question asked.
 6. Output guardrail screens the answer.
 7. Cost tracker records tokens, latency, and dollar cost.

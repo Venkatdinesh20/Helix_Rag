@@ -30,9 +30,16 @@ from app.retrieval import retrieve
 from app.tracer import RAGObserver
 
 
-# Score threshold — chunks below this score are considered not relevant.
-# 0.2 works well for short/resume-style docs; raise to 0.3-0.4 for stricter grounding.
-MIN_RETRIEVAL_SCORE = 0.2
+# Similarity floor — chunks below this cosine score are dropped before the
+# LLM is called; if none remain, the service refuses without an LLM call.
+# Calibrated with `python -m pipeline.run_eval` on the Northbeam demo set:
+# the lowest-scoring answerable question sits at ~0.40 and off-topic
+# questions at <=0.26. 0.30 blocks the same off-topic questions as 0.40
+# while leaving ~0.10 of margin below the answerable ones. Near misses
+# (0.42-0.55) overlap with answerable questions, so no floor separates
+# them; the grounding prompt in generation.py handles those.
+# Re-run the eval and its floor sweep after changing the corpus.
+MIN_RETRIEVAL_SCORE = 0.30
 
 # ---------------------------------------------------------------------------
 # Confidence buckets
